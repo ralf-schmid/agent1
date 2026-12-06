@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Woechentlicher Neubau, damit Sicherheitsfixes aus dem Basis-Image
+  # (python:3.14-slim) und aus Debian auch ohne Code-Aenderung ankommen.
+  schedule:
+    - cron: "17 3 * * 1"
 
 env:
   REGISTRY: ghcr.io
@@ -43,7 +47,7 @@ jobs:
   build-and-push:
     needs: test
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
@@ -78,8 +82,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Immer frisches Basis-Image und keine gecachten Layer, sonst
+          # bleibt z.B. der apt-get-upgrade-Schritt auf altem Stand.
+          pull: true
+          no-cache: true
 
       - name: Make package public
         run: |
