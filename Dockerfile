@@ -22,8 +22,11 @@ RUN pip install --no-cache-dir --upgrade "pip>=26.3" "certifi>=2026.10.19"
 COPY pyproject.toml README.md ./
 COPY src/ ./src/
 
-# Python Dependencies und Paket installieren
-RUN pip install --no-cache-dir .
+# Python Dependencies und Paket installieren. Danach pip selbst entfernen:
+# zur Laufzeit unnoetig, und pip vendort ein altes setuptools (70.3.0,
+# CVE-2025-47273), das Scanner (dtadmin/Trivy) sonst als HIGH melden.
+RUN pip install --no-cache-dir . \
+    && pip uninstall -y pip
 
 # Daten-Verzeichnis kopieren
 COPY data/ ./data/
