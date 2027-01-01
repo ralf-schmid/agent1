@@ -1,5 +1,7 @@
 """Tests für den Mention-Handler."""
 
+from unittest.mock import MagicMock
+
 import pytest
 
 from losungs_bot.mention_handler import MentionHandler
@@ -149,3 +151,18 @@ class TestMentionRemoval:
     def test_mention_at_end(self, handler):
         result = handler._remove_mentions("Hallo @user")
         assert result.strip() == "Hallo"
+
+
+class TestQuizLimit:
+    """Quiz auf Abruf kostet Geld und ist je Tag begrenzt."""
+
+    def test_daily_limit_stops_ai_calls(self):
+        quiz_service = MagicMock()
+        handler = MentionHandler(MagicMock(), MagicMock(), MagicMock(), quiz_service)
+        for _ in range(MentionHandler.MAX_QUIZ_PER_DAY + 5):
+            handler._reply_quiz("1", "user@example.social")
+        assert quiz_service.generate_quiz.call_count == MentionHandler.MAX_QUIZ_PER_DAY
+
+        handler._quiz_day = None  # neuer Tag
+        handler._reply_quiz("1", "user@example.social")
+        assert quiz_service.generate_quiz.call_count == MentionHandler.MAX_QUIZ_PER_DAY + 1

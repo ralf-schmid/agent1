@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import TYPE_CHECKING
 
 import structlog
@@ -39,6 +40,9 @@ class MentionHandler:
         re.IGNORECASE,
     )
 
+    # Jedes Quiz auf Abruf ist ein bezahlter KI-Aufruf, den jeder Account auslösen kann
+    MAX_QUIZ_PER_DAY = 30
+
     def __init__(
         self,
         mastodon_client,
@@ -65,6 +69,8 @@ class MentionHandler:
         self.quiz_service = quiz_service
         self.activity_logger = activity_logger
         self.metrics = metrics_collector
+        self._quiz_day: date | None = None
+        self._quiz_count = 0
         logger.info("mention_handler_initialized")
 
     def process_mention(self, notification: dict) -> bool:
@@ -191,7 +197,7 @@ Mittwochs 18:00: Bibelquiz"""
     def _reply_verse_random(self, status_id: str, username: str) -> bool:
         """Antwortet mit einer zufälligen Losung."""
         import random
-        from datetime import date, timedelta
+        from datetime import timedelta
 
         # Zufälliges Datum aus dem aktuellen Jahr
         today = date.today()
@@ -230,6 +236,15 @@ Mittwochs 18:00: Bibelquiz"""
                 status_id,
                 f"@{username} Konnte keine Losung für das Quiz finden. 😔",
             )
+
+        if self._quiz_day != date.today():
+            self._quiz_day, self._quiz_count = date.today(), 0
+        if self._quiz_count >= self.MAX_QUIZ_PER_DAY:
+            return self._send_reply(
+                status_id,
+                f"@{username} Heute gab es schon sehr viele Quiz-Anfragen. Versuch es morgen wieder. 😔",
+            )
+        self._quiz_count += 1
 
         quiz = self.quiz_service.generate_quiz(losung)
         if not quiz:
