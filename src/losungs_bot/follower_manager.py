@@ -188,7 +188,10 @@ Gottes Segen! 🙏"""
 
         try:
             mention = f"@{self._notify_account}"
-            full_message = f"{mention}\n\n{message}"
+            # Anzeigenamen sind frei wählbar: "@" entschärfen, sonst ginge die DM auch
+            # an jeden darin erwähnten Account
+            safe_message = message.replace("@", "@\u200b")
+            full_message = f"{mention}\n\n{safe_message}"
 
             self._client.status_post(
                 status=full_message,
